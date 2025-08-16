@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Survey System - Home</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: Arial, sans-serif; background: #f5f5f5; color: #333; }
+        .container { max-width: 1200px; margin: 0 auto; padding: 20px; }
+        .header { text-align: center; margin: 40px 0; }
+        .btn { 
+            background: #007bff; color: white; padding: 12px 20px; 
+            text-decoration: none; border-radius: 5px; display: inline-block; 
+            border: none; cursor: pointer; font-size: 14px; margin: 5px;
+        }
+        .btn:hover { background: #0056b3; }
+        .btn-danger { background: #dc3545; }
+        .btn-danger:hover { background: #c82333; }
+        .card { background: white; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); margin: 20px 0; }
+        .card-header { background: #f8f9fa; padding: 15px; border-bottom: 1px solid #eee; font-weight: bold; }
+        .card-body { padding: 20px; }
+        .survey-item { 
+            border: 1px solid #eee; padding: 15px; margin: 10px 0; 
+            border-radius: 5px; display: flex; justify-content: space-between; align-items: center;
+        }
+        .survey-info h4 { margin-bottom: 5px; color: #333; }
+        .survey-info p { color: #666; margin-bottom: 5px; }
+        .survey-info small { color: #888; }
+        .survey-actions { display: flex; gap: 10px; }
+        .empty-state { text-align: center; padding: 60px 20px; }
+        .flash-messages { margin: 20px 0; }
+        .flash { padding: 10px 15px; border-radius: 5px; margin: 5px 0; }
+        .flash.success { background: #d4edda; color: #155724; border: 1px solid #c3e6cb; }
+        .flash.error { background: #f8d7da; color: #721c24; border: 1px solid #f5c6cb; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- Flash Messages -->
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                <div class="flash-messages">
+                    {% for category, message in messages %}
+                        <div class="flash {{ category }}">{{ message }}</div>
+                    {% endfor %}
+                </div>
+            {% endif %}
+        {% endwith %}
+
+        <!-- Header -->
+        <div class="header">
+            <h1>📋 Survey System</h1>
+            <p>Create, distribute, and analyze surveys with ease</p>
+            <a href="{{ url_for('survey_page') }}" class="btn">➕ Create New Survey</a>
+        </div>
+
+        <!-- Surveys List -->
+        {% if surveys %}
+            <div class="card">
+                <div class="card-header">
+                    <h3>📝 Your Surveys</h3>
+                </div>
+                <div class="card-body">
+                    {% for survey in surveys %}
+                        <div class="survey-item">
+                            <div class="survey-info">
+                                <h4>{{ survey.title }}</h4>
+                                <p>{{ survey.description[:100] if survey.description else '' }}{% if survey.description and survey.description|length > 100 %}...{% endif %}</p>
+                                <small>📅 Created: {{ survey.created_at[:10] }} | 📊 {{ survey.response_count }} responses</small>
+                            </div>
+                            <div class="survey-actions">
+                                <a href="{{ url_for('dashboard', survey_id=survey.id) }}" class="btn">👁️ View</a>
+                                <a href="{{ url_for('survey_page', survey_id=survey.id) }}" class="btn">✏️ Take</a>
+                                <a href="{{ url_for('results', survey_id=survey.id) }}" class="btn">📊 Results</a>
+                                <form method="POST" action="{{ url_for('delete_survey', survey_id=survey.id) }}" style="display: inline;" 
+                                      onsubmit="return confirm('Are you sure you want to delete this survey?')">
+                                    <button type="submit" class="btn btn-danger">🗑️ Delete</button>
+                                </form>
+                            </div>
+                        </div>
+                    {% endfor %}
+                </div>
+            </div>
+        {% else %}
+            <!-- Empty State -->
+            <div class="empty-state">
+                <h3>📭 No Surveys Yet</h3>
+                <p>Get started by creating your first survey</p>
+                <a href="{{ url_for('survey_page') }}" class="btn">➕ Create Your First Survey</a>
+            </div>
+        {% endif %}
+    </div>
+</body>
+</html>

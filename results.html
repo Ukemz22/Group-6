@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Survey System - Results</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: Arial, sans-serif; background: #f5f5f5; color: #333; }
+        .container { max-width: 1000px; margin: 0 auto; padding: 20px; }
+        .header { text-align: center; margin: 40px 0; }
+        .btn { 
+            background: #007bff; color: white; padding: 12px 20px; 
+            text-decoration: none; border-radius: 5px; display: inline-block; 
+            border: none; cursor: pointer; font-size: 14px; margin: 5px;
+        }
+        .btn:hover { background: #0056b3; }
+        .btn-secondary { background: #6c757d; }
+        .btn-secondary:hover { background: #545b62; }
+        .card { background: white; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); margin: 20px 0; }
+        .card-header { background: #f8f9fa; padding: 15px; border-bottom: 1px solid #eee; font-weight: bold; }
+        .card-body { padding: 20px; }
+        .results-summary { 
+            background: linear-gradient(135deg, #28a745, #1e7e34); 
+            color: white; padding: 20px; border-radius: 8px; text-align: center; margin: 20px 0;
+        }
+        .results-number { font-size: 48px; font-weight: bold; margin-bottom: 10px; }
+        .results-label { font-size: 18px; opacity: 0.9; }
+        .question-result { 
+            border: 1px solid #eee; padding: 20px; margin: 20px 0; 
+            border-radius: 8px; background: white;
+        }
+        .question-title { color: #333; margin-bottom: 15px; font-size: 18px; font-weight: bold; }
+        .option-bar { 
+            display: flex; align-items: center; margin: 10px 0; 
+            padding: 8px; background: #f8f9fa; border-radius: 4px;
+        }
+        .option-label { min-width: 150px; font-weight: 500; }
+        .progress-bar { 
+            flex: 1; height: 20px; background: #e9ecef; 
+            border-radius: 10px; margin: 0 10px; overflow: hidden;
+        }
+        .progress-fill { 
+            height: 100%; background: linear-gradient(90deg, #007bff, #0056b3); 
+            border-radius: 10px; transition: width 0.3s ease;
+        }
+        .option-count { font-weight: bold; color: #007bff; min-width: 60px; text-align: right; }
+        .rating-display { display: flex; align-items: center; gap: 15px; margin: 10px 0; }
+        .rating-stars { color: #ffc107; font-size: 20px; }
+        .rating-average { font-size: 24px; font-weight: bold; color: #007bff; }
+        .text-responses { max-height: 300px; overflow-y: auto; }
+        .text-response { 
+            background: #f8f9fa; padding: 10px; margin: 5px 0; 
+            border-radius: 4px; border-left: 3px solid #007bff;
+        }
+        .no-responses { text-align: center; padding: 40px; color: #666; }
+        .flash-messages { margin: 20px 0; }
+        .flash { padding: 10px 15px; border-radius: 5px; margin: 5px 0; }
+        .flash.success { background: #d4edda; color: #155724; border: 1px solid #c3e6cb; }
+        .flash.error { background: #f8d7da; color: #721c24; border: 1px solid #f5c6cb; }
+        .export-section { text-align: center; margin: 20px 0; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- Flash Messages -->
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                <div class="flash-messages">
+                    {% for category, message in messages %}
+                        <div class="flash {{ category }}">{{ message }}</div>
+                    {% endfor %}
+                </div>
+            {% endif %}
+        {% endwith %}
+
+        <!-- Header -->
+        <div class="header">
+            <h1>📈 Survey Results</h1>
+            <h2 style="color: #666; margin-top: 10px;">{{ survey.title }}</h2>
+            <div style="margin-top: 20px;">
+                <a href="{{ url_for('homepage') }}" class="btn btn-secondary">🏠 Home</a>
+                <a href="{{ url_for('dashboard', survey_id=survey.id) }}" class="btn btn-secondary">📊 Dashboard</a>
+                <button class="btn" onclick="exportResults()">📥 Export Results</button>
+            </div>
+        </div>
+
+        <!-- Results Summary -->
+        <div class="results-summary">
+            <div class="results-number">{{ total_responses }}</div>
+            <div class="results-label">Total Responses</div>
+        </div>
+
+        {% if total_responses > 0 %}
+            <!-- Question Results -->
+            {% for question_id, data in analytics.items() %}
+                <div class="question-result">
+                    <div class="question-title">
+                        {{ loop.index }}. {{ data.question.title }}
+                        <span style="color: #666; font-size: 14px; font-weight: normal;">
+                            ({{ data.responses|length }} responses)
+                        </span>
+                    </div>
+
+                    {% if data.question.type == 'multiple_choice' %}
+                        <!-- Multiple Choice Results -->
+                        {% if data.statistics %}
+                            {% for option, count in data.statistics.items() %}
+                                {% set percentage = (count / data.responses|length * 100) if data.responses|length > 0 else 0 %}
+                                <div class="option-bar">
+                                    <div class="option-label">{{ option }}</div>
+                                    <div class="progress-bar">
+                                        <div class="progress-fill" style="width: {{ percentage }}%"></div>
+                                    </div>
+                                    <div class="option-count">{{ count }} ({{ "%.1f"|format(percentage) }}%)</div>
+                                </div>
+                            {% endfor %}
+                        {% endif %}
+
+                    {% elif data.question.type == 'rating' %}
+                        <!-- Rating Results -->
+                        {% if data.statistics %}
+                            <div class="rating-display">
+                                <div class="rating-average">{{ data.statistics.average }}</div>
+                                <div class="rating-stars">
+                                    {% for i in range(1, 6) %}
+                                        {% if i <= data.statistics.average %}⭐{% else %}☆{% endif %}
+                                    {% endfor %}
+                                </div>
+                                <div style="color: #666;">Average rating from {{ data.statistics.total_responses }} responses</div>
+                            </div>
+                            
+                            <!-- Rating Distribution -->
+                            {% for rating, count in data.statistics.ratings_distribution.items() %}
+                                {% set percentage = (count / data.statistics.total_responses * 100) if data.statistics.total_responses > 0 else 0 %}
+                                <div class="option-bar">
+                                    <div class="option-label">{{ rating }} Star{{ 's' if rating != '1' else '' }}</div>
+                                    <div class="progress-bar">
+                                        <div class="progress-fill" style="width: {{ percentage }}%"></div>
+                                    </div>
+                                    <div class="option-count">{{ count }} ({{ "%.1f"|format(percentage) }}%)</div>
+                                </div>
+                            {% endfor %}
+                        {% endif %}
+
+                    {% elif data.question.type == 'text' %}
+                        <!-- Text Responses -->
+                        {% if data.responses %}
+                            <div class="text-responses">
+                                {% for response in data.responses %}
+                                    <div class="text-response">{{ response }}</div>
+                                {% endfor %}
+                            </div>
+                        {% endif %}
+                    {% endif %}
+
+                    {% if not data.responses %}
+                        <div class="no-responses">No responses for this question yet.</div>
+                    {% endif %}
+                </div>
+            {% endfor %}
+
+        {% else %}
+            <!-- No Responses -->
+            <div class="card">
+                <div class="card-body">
+                    <div class="no-responses">
+                        <h3>📭 No Responses Yet</h3>
+                        <p>Share your survey to start collecting responses</p>
+                        <a href="{{ url_for('dashboard', survey_id=survey.id) }}" class="btn">📊 Go to Dashboard</a>
+                    </div>
+                </div>
+            </div>
+        {% endif %}
+    </div>
+
+    <script>
+        function exportResults() {
+            // Create CSV content
+            let csvContent = "Question,Response Type,Response,Count\n";
+            
+            {% for question_id, data in analytics.items() %}
+                const questionTitle = "{{ data.question.title|replace('"', '""') }}";
+                const questionType = "{{ data.question.type }}";
+                
+                {% if data.question.type == 'multiple_choice' and data.statistics %}
+                    {% for option, count in data.statistics.items() %}
+                        csvContent += `"${questionTitle}","${questionType}","{{ option|replace('"', '""') }}","{{ count }}"\n`;
+                    {% endfor %}
+                {% elif data.question.type == 'rating' and data.statistics %}
+                    csvContent += `"${questionTitle}","${questionType}","Average Rating","{{ data.statistics.average }}"\n`;
+                    {% for rating, count in data.statistics.ratings_distribution.items() %}
+                        csvContent += `"${questionTitle}","${questionType}","{{ rating }} Stars","{{ count }}"\n`;
+                    {% endfor %}
+                {% elif data.question.type == 'text' %}
+                    {% for response in data.responses %}
+                        csvContent += `"${questionTitle}","${questionType}","{{ response|replace('"', '""') }}","1"\n`;
+                    {% endfor %}
+                {% endif %}
+            {% endfor %}
+            
+            // Download CSV
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const link = document.createElement("a");
+            const url = URL.createObjectURL(blob);
+            link.setAttribute("href", url);
+            link.setAttribute("download", "survey-results-{{ survey.title|replace(' ', '-')|lower }}.csv");
+            link.style.visibility = 'hidden';
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            
+            // Show success message
+            alert('📥 Results exported successfully!');
+        }
+    </script>
+</body>
+</html>
